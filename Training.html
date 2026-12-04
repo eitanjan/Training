@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Training">
+<title>Training</title>
+<style>
+:root{--bg:#eef0f3;--card:#fff;--ink:#101828;--mute:#667085;--line:#d7dbe2;--acc:#2d5bff;--accT:#fff;--ok:#12a150;--okBg:#dff5e8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1220;--card:#151d2e;--ink:#eef1f7;--mute:#9aa4b8;--line:#2a3550;--acc:#5b82ff;--accT:#08102a;--ok:#3ddc84;--okBg:#10301f}}
+:root[data-theme="dark"]{--bg:#0c1220;--card:#151d2e;--ink:#eef1f7;--mute:#9aa4b8;--line:#2a3550;--acc:#5b82ff;--accT:#08102a;--ok:#3ddc84;--okBg:#10301f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:30px;line-height:1.1;margin:6px 0 4px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+.card.next{border:2px solid var(--acc)}
+.card.fin{opacity:.75}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.name{font-size:19px;font-weight:700}
+.tgt{color:var(--mute);font-size:14px;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:700;background:var(--acc);color:var(--accT);border-radius:99px;padding:2px 9px;margin-top:6px}
+.row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.row .lab{width:48px;color:var(--mute);font-size:15px}
+.row input{flex:1;min-width:0;font-size:20px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.row button{width:92px;font-size:16px;font-weight:700;padding:12px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.row button.on{background:var(--okBg);color:var(--ok);border-color:var(--ok)}
+.big{display:block;width:100%;font-size:18px;font-weight:800;padding:16px;border:0;border-radius:16px;background:var(--acc);color:var(--accT);margin-top:6px}
+.big[disabled]{opacity:.35}
+.ghost{display:block;width:100%;font-size:16px;font-weight:600;padding:14px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--ink);margin-top:10px}
+.dots{display:flex;gap:6px;margin:4px 0 16px}
+.dots i{flex:1;height:6px;border-radius:9px;background:var(--line)}
+.dots i.d{background:var(--ok)}.dots i.c{background:var(--acc)}
+.pairlist div{padding:8px 0;border-top:1px solid var(--line);font-size:16px}
+.pairlist div:first-child{border-top:0}
+pre{white-space:pre-wrap;font:inherit;margin:0;font-size:15px;line-height:1.5}
+.msg{color:var(--mute);font-size:14px;margin-top:8px;min-height:18px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// ---- EXERCISES: edit here to change the programme ----
+const PAIRS=[
+ [{n:"Goblet squat",r:"10 reps"},{n:"Hanging knee raise",r:"8 reps"}],
+ [{n:"Shoulder press",r:"10 reps"},{n:"Pallof press",r:"10 reps each side"}],
+ [{n:"Plank",r:"30 seconds"},{n:"3-point tricep lift",r:"10 reps"}]
+];
+const SETS=3;
+// ------------------------------------------------------
+const $=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let S=load("tp_s",null), H=load("tp_h",[]), msg="";
+function lastW(name){for(let i=H.length-1;i>=0;i--){const it=H[i].items.find(x=>x.n===name);if(it){const w=it.sets.filter(Boolean);if(w.length)return w[w.length-1]}}return ""}
+function fresh(){const log={};PAIRS.forEach((p,i)=>p.forEach((e,j)=>{log[i+"-"+j]=Array.from({length:SETS},()=>({w:"",ok:false}))}));return{p:0,log,started:Date.now()}}
+function cnt(i,j){return S.log[i+"-"+j].filter(x=>x.ok).length}
+function pairDone(i){return cnt(i,0)===SETS&&cnt(i,1)===SETS}
+function home(){
+ const last=H[H.length-1];
+ $.innerHTML=`<h1>Training</h1><p class="sub">${last?"Last session: "+esc(last.date):"Ready when you are."}</p>
+ <div class="card pairlist">${PAIRS.map((p,i)=>`<div><b>Pair ${i+1}</b><br>${esc(p[0].n)} + ${esc(p[1].n)}</div>`).join("")}</div>
+ <button class="big" id="go">${S?"Continue session":"Start session"}</button>
+ ${H.length?'<button class="ghost" id="hist">Past sessions</button>':""}`;
+ document.getElementById("go").onclick=()=>{if(!S){S=fresh();save("tp_s",S)}session()};
+ const h=document.getElementById("hist");if(h)h.onclick=history;
+}
+function session(){
+ const i=S.p,pair=PAIRS[i],a=cnt(i,0),b=cnt(i,1),nextJ=a<=b?0:1,done=pairDone(i);
+ const dots=PAIRS.map((_,k)=>`<i class="${k<i||(k===i&&done)?"d":k===i?"c":""}"></i>`).join("");
+ const cards=pair.map((e,j)=>{
+  const key=i+"-"+j,fin=cnt(i,j)===SETS,isNext=!done&&j===nextJ;
+  const rows=S.log[key].map((s,k)=>`<div class="row"><span class="lab">Set ${k+1}</span><input data-k="${key}" data-s="${k}" type="text" inputmode="decimal" placeholder="${esc(lastW(e.n)||"kg")}" value="${esc(s.w)}" aria-label="Weight for set ${k+1}"><button data-t="${key}" data-s="${k}" class="${s.ok?"on":""}">${s.ok?"Done":"Tick"}</button></div>`).join("");
+  return `<div class="card ${isNext?"next":""} ${fin?"fin":""}"><div class="top"><span class="name">${esc(e.n)}</span><span class="tgt">${esc(e.r)}</span></div>${isNext?'<span class="tag">Up next</span>':""}${rows}</div>`}).join("");
+ const last=i===PAIRS.length-1;
+ $.innerHTML=`<div class="dots">${dots}</div><h1>Pair ${i+1} of ${PAIRS.length}</h1><p class="sub">Do a set of one, then a set of the other. ${SETS} sets each.</p>${cards}
+ <button class="big" id="nx" ${done?"":"disabled"}>${last?"Finish session":"Next pair"}</button><button class="ghost" id="hm">Back</button>`;
+ $.querySelectorAll("input").forEach(el=>el.oninput=()=>{S.log[el.dataset.k][+el.dataset.s].w=el.value.trim();save("tp_s",S)});
+ $.querySelectorAll("button[data-t]").forEach(el=>el.onclick=()=>{const s=S.log[el.dataset.t][+el.dataset.s];s.ok=!s.ok;save("tp_s",S);session()});
+ document.getElementById("hm").onclick=home;
+ document.getElementById("nx").onclick=()=>{if(!pairDone(i))return;if(last)finish();else{S.p++;save("tp_s",S);session();scrollTo(0,0)}};
+}
+function summary(rec){return "Training "+rec.date+"\n"+rec.items.map(x=>x.n+": "+x.sets.map(w=>w||"-").join(" / ")).join("\n")}
+function finish(){
+ const rec={date:new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}),items:[]};
+ PAIRS.forEach((p,i)=>p.forEach((e,j)=>rec.items.push({n:e.n,sets:S.log[i+"-"+j].map(s=>s.w)})));
+ H.push(rec);H=H.slice(-60);save("tp_h",H);S=null;try{localStorage.removeItem("tp_s")}catch(e){}
+ done(rec);
+}
+function done(rec){
+ $.innerHTML=`<h1>Session complete</h1><p class="sub">Nice work. Weights are saved on this phone.</p><div class="card"><pre>${esc(summary(rec))}</pre></div>
+ <button class="big" id="sh">Send to Dad</button><div class="msg" id="m"></div><button class="ghost" id="hm">Done</button>`;
+ document.getElementById("hm").onclick=home;
+ document.getElementById("sh").onclick=async()=>{const t=summary(rec),m=document.getElementById("m");
+  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(t);m.textContent="Copied. Paste it into a message."}catch(e){m.textContent="Could not share. Screenshot this page instead."}};
+}
+function history(){
+ $.innerHTML=`<h1>Past sessions</h1><p class="sub">Most recent first.</p>${H.slice().reverse().slice(0,10).map(r=>`<div class="card"><pre>${esc(summary(r))}</pre></div>`).join("")}<button class="ghost" id="hm">Back</button>`;
+ document.getElementById("hm").onclick=home;
+}
+home();
+</script>
+</body>
+</html>
