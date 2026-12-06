@@ -32,6 +32,10 @@ h1{font-size:30px;line-height:1.1;margin:6px 0 4px;font-weight:800;letter-spacin
 .row button.tm{flex:1;width:auto;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 12px;font-size:22px;font-variant-numeric:tabular-nums;text-align:left;background:var(--bg)}
 .row button.tm small{font-size:13px;font-weight:600;color:var(--mute)}
 .row button.tm.run{border-color:var(--acc);color:var(--acc)}
+.row button.rs{width:44px;padding:12px 0;font-size:18px}
+.row.t .lab{width:40px}
+.row.t button.tm{font-size:20px;padding:10px}
+.row.t button[data-t]{width:70px}
 .big{display:block;width:100%;font-size:18px;font-weight:800;padding:16px;border:0;border-radius:16px;background:var(--acc);color:var(--accT);margin-top:6px}
 .big[disabled]{opacity:.35}
 .ghost{display:block;width:100%;font-size:16px;font-weight:600;padding:14px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--ink);margin-top:10px}
@@ -66,7 +70,11 @@ function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let S=load("tp_s",null), H=load("tp_h",[]);
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-const vibe=p=>{try{navigator.vibrate&&navigator.vibrate(p||[200,100,200])}catch(e){}};
+let HL=null;
+function hel(){if(!HL){HL=document.createElement("label");HL.setAttribute("aria-hidden","true");HL.style.cssText="position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;pointer-events:none";const i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");HL.appendChild(i);document.body.appendChild(HL)}return HL}
+function buzz(){try{if(navigator.vibrate){navigator.vibrate(25);return}hel().click()}catch(e){}}
+function tune(){try{if(navigator.vibrate){navigator.vibrate([40,60,40,60,40,120,160]);return}}catch(e){}
+ [0,90,180,330,420,570].forEach(t=>setTimeout(buzz,t))}
 
 // ---- confetti ----
 let P=[],raf=0,cv=null;
@@ -75,18 +83,26 @@ function confetti(x,y){
  if(!cv){cv=document.createElement("canvas");cv.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:99";document.body.appendChild(cv)}
  const d=window.devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;
  const cols=["#2d5bff","#12a150","#f5b301","#ef4444","#a855f7","#06b6d4"];
- for(let i=0;i<34;i++)P.push({x,y,vx:(Math.random()-.5)*10,vy:-(Math.random()*8+3),r:Math.random()*6,vr:(Math.random()-.5)*.5,w:6+Math.random()*5,h:4+Math.random()*4,c:cols[i%cols.length],l:0});
+ for(let i=0;i<34;i++)P.push({x,y,vx:(Math.random()-.5)*10,vy:-(Math.random()*8+3),r:Math.random()*6,vr:(Math.random()-.5)*.5,w:6+Math.random()*5,h:4+Math.random()*4,c:cols[i%cols.length],l:0,L:60,g:.4,dl:0});
  if(!raf)raf=requestAnimationFrame(loop);
 }
 function loop(){
  const g=cv.getContext("2d"),d=window.devicePixelRatio||1;
  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,innerWidth,innerHeight);
- P=P.filter(p=>p.l<60);
- P.forEach(p=>{p.vy+=.4;p.x+=p.vx;p.y+=p.vy;p.vx*=.99;p.r+=p.vr;p.l++;
-  g.save();g.globalAlpha=Math.max(0,1-p.l/60);g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2,p.w,p.h);g.restore()});
+ P=P.filter(p=>p.l<p.L);
+ P.forEach(p=>{if(p.dl>0){p.dl--;return}p.vy+=p.g;p.x+=p.vx;p.y+=p.vy;p.vx*=.99;p.r+=p.vr;p.l++;
+  g.save();g.globalAlpha=Math.max(0,Math.min(1,(p.L-p.l)/25));g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2,p.w,p.h);g.restore()});
  if(P.length)raf=requestAnimationFrame(loop);else{raf=0;cv.remove();cv=null}
 }
 
+function rain(){
+ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ if(!cv){cv=document.createElement("canvas");cv.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:99";document.body.appendChild(cv)}
+ const d=window.devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;
+ const cols=["#2d5bff","#12a150","#f5b301","#ef4444","#a855f7","#06b6d4","#ec4899"];
+ for(let i=0;i<190;i++)P.push({x:Math.random()*innerWidth,y:-20,vx:(Math.random()-.5)*2.4,vy:Math.random()*2+2.5,r:Math.random()*6,vr:(Math.random()-.5)*.4,w:7+Math.random()*7,h:5+Math.random()*5,c:cols[i%cols.length],l:0,L:190,g:.05,dl:Math.floor(Math.random()*70)});
+ if(!raf)raf=requestAnimationFrame(loop);
+}
 // ---- helpers ----
 function lastW(name){for(let i=H.length-1;i>=0;i--){const it=H[i].items.find(x=>x.n===name);if(it){const w=it.sets.filter(Boolean);if(w.length)return w[w.length-1]}}return ""}
 function fresh(){const log={};PAIRS.forEach((p,i)=>p.forEach((e,j)=>{log[i+"-"+j]=Array.from({length:SETS},()=>({w:"",ok:false}))}));return{p:0,log,started:Date.now(),row:{lvl:"",left:RMS,end:null,done:false}}}
@@ -118,9 +134,9 @@ function session(){
   const key=i+"-"+j,fin=cnt(i,j)===SETS,isNext=!done&&j===nextJ;
   const rows=S.log[key].map((s,k)=>{
    const mid=e.t
-    ?`<button class="tm" data-tm="${key}" data-s="${k}" data-sec="${e.t}" ${s.ok?"disabled":""} aria-label="Start ${e.t} second timer for set ${k+1}"><span>${fmt(e.t*1000)}</span><small>Start</small></button>`
+    ?`<button class="tm" data-tm="${key}" data-s="${k}" data-sec="${e.t}" ${s.ok?"disabled":""} aria-label="Start ${e.t} second timer for set ${k+1}"><span>${fmt(e.t*1000)}</span><small>Start</small></button><button class="rs" data-rs="1" ${s.ok?"disabled":""} aria-label="Reset timer">↺</button>`
     :`<input data-k="${key}" data-s="${k}" type="text" inputmode="decimal" placeholder="${esc(lastW(e.n)||"kg")}" value="${esc(s.w)}" aria-label="Weight for set ${k+1}">`;
-   return `<div class="row"><span class="lab">Set ${k+1}</span>${mid}<button data-t="${key}" data-s="${k}" class="${s.ok?"on":""}">${s.ok?"Done":"Tick"}</button></div>`}).join("");
+   return `<div class="row${e.t?" t":""}"><span class="lab">Set ${k+1}</span>${mid}<button data-t="${key}" data-s="${k}" class="${s.ok?"on":""}">${s.ok?"Done":"Tick"}</button></div>`}).join("");
   return `<div class="card ${isNext?"next":""} ${fin?"fin":""}"><div class="top"><span class="name">${esc(e.n)}</span><span class="tgt">${esc(e.r)}</span></div>${isNext?'<span class="tag">Up next</span>':""}${rows}</div>`}).join("");
  const last=i===PAIRS.length-1;
  $.innerHTML=`<div class="dots">${dotsHtml()}</div><h1>Pair ${i+1} of ${PAIRS.length}</h1><p class="sub">Do a set of one, then a set of the other. ${SETS} sets each.</p>${cards}
@@ -128,20 +144,27 @@ function session(){
  $.querySelectorAll("input").forEach(el=>el.oninput=()=>{S.log[el.dataset.k][+el.dataset.s].w=el.value.trim();save("tp_s",S)});
  $.querySelectorAll("button[data-t]").forEach(el=>el.onclick=()=>{
   const s=S.log[el.dataset.t][+el.dataset.s];s.ok=!s.ok;
-  if(s.ok){const r=el.getBoundingClientRect();confetti(r.left+r.width/2,r.top+r.height/2)}
+  if(s.ok){buzz();const r=el.getBoundingClientRect();confetti(r.left+r.width/2,r.top+r.height/2)}
   save("tp_s",S);session()});
+ function startTM(T){
+  T.end=Date.now()+T.left;T.el.classList.add("run");T.sm.textContent="Pause";
+  T.iv=setInterval(()=>{
+   const left=T.end-Date.now();
+   if(left<=0){const r=T.el.getBoundingClientRect(),s=S.log[T.el.dataset.tm][+T.el.dataset.s];
+    s.ok=true;save("tp_s",S);confetti(r.left+r.width/2,r.top+r.height/2);buzz();session()}
+   else T.sp.textContent=fmt(left)},250);
+ }
  $.querySelectorAll("button[data-tm]").forEach(el=>el.onclick=()=>{
-  if(TM&&TM.el===el){stopTM();return}
+  if(TM&&TM.el===el){
+   if(TM.end){clearInterval(TM.iv);TM.left=Math.max(0,TM.end-Date.now());TM.end=0;el.classList.remove("run");TM.sm.textContent="Resume"}
+   else startTM(TM);
+   return}
   stopTM();
-  const sp=el.querySelector("span"),sm=el.querySelector("small"),full=+el.dataset.sec*1000,end=Date.now()+full;
-  el.classList.add("run");sm.textContent="Tap to stop";
-  const iv=setInterval(()=>{
-   const left=end-Date.now();
-   if(left<=0){const r=el.getBoundingClientRect(),s=S.log[el.dataset.tm][+el.dataset.s];
-    s.ok=true;save("tp_s",S);confetti(r.left+r.width/2,r.top+r.height/2);vibe();session()}
-   else sp.textContent=fmt(left)},250);
-  TM={el,sp,sm,full,iv};
+  const full=+el.dataset.sec*1000;
+  TM={el,sp:el.querySelector("span"),sm:el.querySelector("small"),full,left:full,end:0,iv:0};
+  startTM(TM);
  });
+ $.querySelectorAll("button[data-rs]").forEach(el=>el.onclick=()=>{if(TM&&TM.el===el.previousElementSibling)stopTM()});
  document.getElementById("hm").onclick=home;
  document.getElementById("nx").onclick=()=>{if(!pairDone(i))return;S.p++;save("tp_s",S);session();scrollTo(0,0)};
 }
@@ -160,7 +183,7 @@ function rowScreen(){
   fin.disabled=!(R.done||R.left<RMS||R.end);
  }
  function tick(){
-  if(R.end&&R.end-Date.now()<=0){R.end=null;R.left=0;R.done=true;save("tp_s",S);confetti(innerWidth/2,innerHeight/3);vibe()}
+  if(R.end&&R.end-Date.now()<=0){R.end=null;R.left=0;R.done=true;save("tp_s",S);confetti(innerWidth/2,innerHeight/3);buzz()}
   ui();
  }
  rs.onclick=()=>{
@@ -192,7 +215,7 @@ function done(rec){
  document.getElementById("sh").onclick=async()=>{const t=summary(rec),m=document.getElementById("m");
   try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(t);m.textContent="Copied. Paste it into a message."}catch(e){m.textContent="Could not share. Screenshot this page instead."}};
- confetti(innerWidth/2,innerHeight/3);
+ rain();tune();
 }
 function history(){
  $.innerHTML=`<h1>Past sessions</h1><p class="sub">Most recent first.</p>${H.slice().reverse().slice(0,10).map(r=>`<div class="card"><pre>${esc(summary(r))}</pre></div>`).join("")}<button class="ghost" id="hm">Back</button>`;
