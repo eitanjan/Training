@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Training">
+<title>Training</title>
+<style>
+:root{--bg:#eef0f3;--card:#fff;--ink:#101828;--mute:#667085;--line:#d7dbe2;--acc:#2d5bff;--accT:#fff;--ok:#12a150;--okBg:#dff5e8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1220;--card:#151d2e;--ink:#eef1f7;--mute:#9aa4b8;--line:#2a3550;--acc:#5b82ff;--accT:#08102a;--ok:#3ddc84;--okBg:#10301f}}
+:root[data-theme="dark"]{--bg:#0c1220;--card:#151d2e;--ink:#eef1f7;--mute:#9aa4b8;--line:#2a3550;--acc:#5b82ff;--accT:#08102a;--ok:#3ddc84;--okBg:#10301f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:30px;line-height:1.1;margin:6px 0 4px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+.card.next{border:2px solid var(--acc)}
+.card.fin{opacity:.75}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.name{font-size:19px;font-weight:700}
+.tgt{color:var(--mute);font-size:14px;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:700;background:var(--acc);color:var(--accT);border-radius:99px;padding:2px 9px;margin-top:6px}
+.row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.row .lab{width:48px;color:var(--mute);font-size:15px}
+.row input{flex:1;min-width:0;font-size:20px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.row button{width:92px;font-size:16px;font-weight:700;padding:12px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.row button.on{background:var(--okBg);color:var(--ok);border-color:var(--ok)}
+.row button.tm{flex:1;width:auto;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 12px;font-size:22px;font-variant-numeric:tabular-nums;text-align:left;background:var(--bg)}
+.row button.tm small{font-size:13px;font-weight:600;color:var(--mute)}
+.row button.tm.run{border-color:var(--acc);color:var(--acc)}
+.big{display:block;width:100%;font-size:18px;font-weight:800;padding:16px;border:0;border-radius:16px;background:var(--acc);color:var(--accT);margin-top:6px}
+.big[disabled]{opacity:.35}
+.ghost{display:block;width:100%;font-size:16px;font-weight:600;padding:14px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--ink);margin-top:10px}
+.clock{font-size:68px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:4px 0 12px}
+.dots{display:flex;gap:6px;margin:4px 0 16px}
+.dots i{flex:1;height:6px;border-radius:9px;background:var(--line)}
+.dots i.d{background:var(--ok)}.dots i.c{background:var(--acc)}
+.pairlist div{padding:8px 0;border-top:1px solid var(--line);font-size:16px}
+.pairlist div:first-child{border-top:0}
+pre{white-space:pre-wrap;font:inherit;margin:0;font-size:15px;line-height:1.5}
+.msg{color:var(--mute);font-size:14px;margin-top:8px;min-height:18px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// ---- EXERCISES: edit here to change the programme ----
+// t = seconds for timed exercises (shows a countdown instead of a weight box)
+const PAIRS=[
+ [{n:"Goblet squat",r:"10 reps"},{n:"Hanging knee raise",r:"8 reps"}],
+ [{n:"Shoulder press",r:"10 reps"},{n:"Pallof press",r:"10 reps each side"}],
+ [{n:"Plank",r:"30 seconds",t:30},{n:"3-point tricep lift",r:"10 reps"}]
+];
+const SETS=3;
+const ROW_MIN=10;
+const ROW_NAME="Rower 10 min setting";
+// ------------------------------------------------------
+const $=document.getElementById("app");
+const RMS=ROW_MIN*60000;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let S=load("tp_s",null), H=load("tp_h",[]);
+const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const vibe=p=>{try{navigator.vibrate&&navigator.vibrate(p||[200,100,200])}catch(e){}};
+
+// ---- confetti ----
+let P=[],raf=0,cv=null;
+function confetti(x,y){
+ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ if(!cv){cv=document.createElement("canvas");cv.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:99";document.body.appendChild(cv)}
+ const d=window.devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;
+ const cols=["#2d5bff","#12a150","#f5b301","#ef4444","#a855f7","#06b6d4"];
+ for(let i=0;i<34;i++)P.push({x,y,vx:(Math.random()-.5)*10,vy:-(Math.random()*8+3),r:Math.random()*6,vr:(Math.random()-.5)*.5,w:6+Math.random()*5,h:4+Math.random()*4,c:cols[i%cols.length],l:0});
+ if(!raf)raf=requestAnimationFrame(loop);
+}
+function loop(){
+ const g=cv.getContext("2d"),d=window.devicePixelRatio||1;
+ g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,innerWidth,innerHeight);
+ P=P.filter(p=>p.l<60);
+ P.forEach(p=>{p.vy+=.4;p.x+=p.vx;p.y+=p.vy;p.vx*=.99;p.r+=p.vr;p.l++;
+  g.save();g.globalAlpha=Math.max(0,1-p.l/60);g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2,p.w,p.h);g.restore()});
+ if(P.length)raf=requestAnimationFrame(loop);else{raf=0;cv.remove();cv=null}
+}
+
+// ---- helpers ----
+function lastW(name){for(let i=H.length-1;i>=0;i--){const it=H[i].items.find(x=>x.n===name);if(it){const w=it.sets.filter(Boolean);if(w.length)return w[w.length-1]}}return ""}
+function fresh(){const log={};PAIRS.forEach((p,i)=>p.forEach((e,j)=>{log[i+"-"+j]=Array.from({length:SETS},()=>({w:"",ok:false}))}));return{p:0,log,started:Date.now(),row:{lvl:"",left:RMS,end:null,done:false}}}
+function cnt(i,j){return S.log[i+"-"+j].filter(x=>x.ok).length}
+function pairDone(i){return cnt(i,0)===SETS&&cnt(i,1)===SETS}
+let TM=null,RI=0;
+function stopTM(){if(TM){clearInterval(TM.iv);TM.sp.textContent=fmt(TM.full);TM.sm.textContent="Start";TM.el.classList.remove("run");TM=null}}
+function stopRow(){if(RI){clearInterval(RI);RI=0}}
+
+// ---- screens ----
+function home(){
+ stopTM();stopRow();
+ const last=H[H.length-1];
+ $.innerHTML=`<h1>Training</h1><p class="sub">${last?"Last session: "+esc(last.date):"Ready when you are."}</p>
+ <div class="card pairlist">${PAIRS.map((p,i)=>`<div><b>Pair ${i+1}</b><br>${esc(p[0].n)} + ${esc(p[1].n)}</div>`).join("")}<div><b>Finisher</b><br>${ROW_MIN} minute rower</div></div>
+ <button class="big" id="go">${S?"Continue session":"Start session"}</button>
+ ${H.length?'<button class="ghost" id="hist">Past sessions</button>':""}`;
+ document.getElementById("go").onclick=()=>{if(!S){S=fresh();save("tp_s",S)}session()};
+ const h=document.getElementById("hist");if(h)h.onclick=history;
+}
+function dotsHtml(){
+ return PAIRS.concat([0]).map((_,k)=>{const isRow=k===PAIRS.length;const d=k<S.p||(!isRow&&k===S.p&&pairDone(k));return `<i class="${d?"d":k===S.p?"c":""}"></i>`}).join("");
+}
+function session(){
+ stopTM();stopRow();
+ if(S.p>=PAIRS.length){rowScreen();return}
+ const i=S.p,pair=PAIRS[i],a=cnt(i,0),b=cnt(i,1),nextJ=a<=b?0:1,done=pairDone(i);
+ const cards=pair.map((e,j)=>{
+  const key=i+"-"+j,fin=cnt(i,j)===SETS,isNext=!done&&j===nextJ;
+  const rows=S.log[key].map((s,k)=>{
+   const mid=e.t
+    ?`<button class="tm" data-tm="${key}" data-s="${k}" data-sec="${e.t}" ${s.ok?"disabled":""} aria-label="Start ${e.t} second timer for set ${k+1}"><span>${fmt(e.t*1000)}</span><small>Start</small></button>`
+    :`<input data-k="${key}" data-s="${k}" type="text" inputmode="decimal" placeholder="${esc(lastW(e.n)||"kg")}" value="${esc(s.w)}" aria-label="Weight for set ${k+1}">`;
+   return `<div class="row"><span class="lab">Set ${k+1}</span>${mid}<button data-t="${key}" data-s="${k}" class="${s.ok?"on":""}">${s.ok?"Done":"Tick"}</button></div>`}).join("");
+  return `<div class="card ${isNext?"next":""} ${fin?"fin":""}"><div class="top"><span class="name">${esc(e.n)}</span><span class="tgt">${esc(e.r)}</span></div>${isNext?'<span class="tag">Up next</span>':""}${rows}</div>`}).join("");
+ const last=i===PAIRS.length-1;
+ $.innerHTML=`<div class="dots">${dotsHtml()}</div><h1>Pair ${i+1} of ${PAIRS.length}</h1><p class="sub">Do a set of one, then a set of the other. ${SETS} sets each.</p>${cards}
+ <button class="big" id="nx" ${done?"":"disabled"}>${last?"Next: rower":"Next pair"}</button><button class="ghost" id="hm">Back</button>`;
+ $.querySelectorAll("input").forEach(el=>el.oninput=()=>{S.log[el.dataset.k][+el.dataset.s].w=el.value.trim();save("tp_s",S)});
+ $.querySelectorAll("button[data-t]").forEach(el=>el.onclick=()=>{
+  const s=S.log[el.dataset.t][+el.dataset.s];s.ok=!s.ok;
+  if(s.ok){const r=el.getBoundingClientRect();confetti(r.left+r.width/2,r.top+r.height/2)}
+  save("tp_s",S);session()});
+ $.querySelectorAll("button[data-tm]").forEach(el=>el.onclick=()=>{
+  if(TM&&TM.el===el){stopTM();return}
+  stopTM();
+  const sp=el.querySelector("span"),sm=el.querySelector("small"),full=+el.dataset.sec*1000,end=Date.now()+full;
+  el.classList.add("run");sm.textContent="Tap to stop";
+  const iv=setInterval(()=>{
+   const left=end-Date.now();
+   if(left<=0){const r=el.getBoundingClientRect(),s=S.log[el.dataset.tm][+el.dataset.s];
+    s.ok=true;save("tp_s",S);confetti(r.left+r.width/2,r.top+r.height/2);vibe();session()}
+   else sp.textContent=fmt(left)},250);
+  TM={el,sp,sm,full,iv};
+ });
+ document.getElementById("hm").onclick=home;
+ document.getElementById("nx").onclick=()=>{if(!pairDone(i))return;S.p++;save("tp_s",S);session();scrollTo(0,0)};
+}
+function rowScreen(){
+ if(!S.row)S.row={lvl:"",left:RMS,end:null,done:false};
+ const R=S.row;
+ $.innerHTML=`<div class="dots">${dotsHtml()}</div><h1>Rower</h1><p class="sub">${ROW_MIN} minutes. Note the difficulty setting you use.</p>
+ <div class="card"><div class="clock" id="clk"></div><button class="big" id="rs"></button><button class="ghost" id="rr">Reset</button></div>
+ <div class="card"><div class="top"><span class="name">Difficulty setting</span></div><div class="row"><input id="lvl" type="text" inputmode="decimal" placeholder="${esc(lastW(ROW_NAME)||"e.g. 5")}" value="${esc(R.lvl)}" aria-label="Rower difficulty setting"></div></div>
+ <button class="big" id="fin">Finish session</button><button class="ghost" id="bk">Back</button>`;
+ const clk=document.getElementById("clk"),rs=document.getElementById("rs"),fin=document.getElementById("fin");
+ function ui(){
+  clk.textContent=fmt(R.end?R.end-Date.now():R.left);
+  rs.textContent=R.done?"Done":R.end?"Pause":(R.left<RMS?"Resume":"Start");
+  rs.disabled=R.done;
+  fin.disabled=!(R.done||R.left<RMS||R.end);
+ }
+ function tick(){
+  if(R.end&&R.end-Date.now()<=0){R.end=null;R.left=0;R.done=true;save("tp_s",S);confetti(innerWidth/2,innerHeight/3);vibe()}
+  ui();
+ }
+ rs.onclick=()=>{
+  if(R.done)return;
+  if(R.end){R.left=Math.max(0,R.end-Date.now());R.end=null}else{R.end=Date.now()+R.left}
+  save("tp_s",S);ui();
+ };
+ document.getElementById("rr").onclick=()=>{R.end=null;R.left=RMS;R.done=false;save("tp_s",S);ui()};
+ document.getElementById("lvl").oninput=e=>{R.lvl=e.target.value.trim();save("tp_s",S)};
+ document.getElementById("bk").onclick=home;
+ fin.onclick=()=>{if(!fin.disabled)finish()};
+ RI=setInterval(tick,250);ui();
+}
+function summary(rec){return "Training "+rec.date+"\n"+rec.items.map(x=>x.n+": "+x.sets.map(w=>w||"-").join(" / ")+(x.note?" ("+x.note+")":"")).join("\n")}
+function finish(){
+ stopTM();stopRow();
+ const rec={date:new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}),items:[]};
+ PAIRS.forEach((p,i)=>p.forEach((e,j)=>rec.items.push({n:e.n,sets:S.log[i+"-"+j].map(s=>e.t?(s.ok?"done":""):s.w)})));
+ const R=S.row||{};
+ const it={n:ROW_NAME,sets:[R.lvl||""]};if(!R.done)it.note="ended early";
+ rec.items.push(it);
+ H.push(rec);H=H.slice(-60);save("tp_h",H);S=null;try{localStorage.removeItem("tp_s")}catch(e){}
+ done(rec);
+}
+function done(rec){
+ $.innerHTML=`<h1>Session complete</h1><p class="sub">Nice work. Weights are saved on this phone.</p><div class="card"><pre>${esc(summary(rec))}</pre></div>
+ <button class="big" id="sh">Send to Dad</button><div class="msg" id="m"></div><button class="ghost" id="hm">Done</button>`;
+ document.getElementById("hm").onclick=home;
+ document.getElementById("sh").onclick=async()=>{const t=summary(rec),m=document.getElementById("m");
+  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(t);m.textContent="Copied. Paste it into a message."}catch(e){m.textContent="Could not share. Screenshot this page instead."}};
+ confetti(innerWidth/2,innerHeight/3);
+}
+function history(){
+ $.innerHTML=`<h1>Past sessions</h1><p class="sub">Most recent first.</p>${H.slice().reverse().slice(0,10).map(r=>`<div class="card"><pre>${esc(summary(r))}</pre></div>`).join("")}<button class="ghost" id="hm">Back</button>`;
+ document.getElementById("hm").onclick=home;
+}
+home();
+</script>
+</body>
+</html>
